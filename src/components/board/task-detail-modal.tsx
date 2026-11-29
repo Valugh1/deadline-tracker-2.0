@@ -107,7 +107,7 @@ export default function TaskDetailModal({
   let isExpired = false;
   if (ltTask) {
     daysRemaining = calculateDaysRemaining(ltTask.dueDate);
-    isExpired = daysRemaining <= 0;
+    isExpired = daysRemaining < 0;
   }
 
   // If task is expired: show "Scaduto da" without negative sign
@@ -269,38 +269,26 @@ export default function TaskDetailModal({
                   <button
                     type="button"
                     disabled={isChangingStatus}
-                    onClick={() => handleStatusClick('todo')}
+                    onClick={() => handleStatusClick('active')}
                     className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
-                      task.status === 'todo'
-                        ? 'bg-slate-500/30 border-slate-400/60 shadow-sm'
-                        : 'glass-surface opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    To Do
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isChangingStatus}
-                    onClick={() => handleStatusClick('in_progress')}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
-                      task.status === 'in_progress'
-                        ? 'bg-sky-500/25 border-sky-400/60 text-sky-400 shadow-sm'
-                        : 'glass-surface opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    In Progress
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isChangingStatus}
-                    onClick={() => handleStatusClick('done')}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
-                      task.status === 'done'
+                      task.status !== 'expired'
                         ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-400 shadow-sm'
                         : 'glass-surface opacity-70 hover:opacity-100'
                     }`}
                   >
-                    Done
+                    Attiva
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isChangingStatus}
+                    onClick={() => handleStatusClick('expired')}
+                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                      task.status === 'expired'
+                        ? 'bg-rose-500/25 border-rose-400/60 text-rose-400 shadow-sm'
+                        : 'glass-surface opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    Scaduta
                   </button>
                 </div>
               </div>

@@ -2,11 +2,21 @@
 
 import { eq, and, asc } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { longTermTasks, LongTermTask } from '@/db/schema';
+import { longTermTasks, LongTermTask, users } from '@/db/schema';
 import { auth } from '@/auth';
 import { TaskStatus, EnrichedLongTermTask } from '@/types';
-import { getDeadlineInfo } from '@/lib/utils';
+import { getDeadlineInfo, resolveEffectiveLongTermStatus } from '@/lib/utils';
+import { diffDays, dueDateToDay, getZonedNow } from '@/lib/timezone';
 import { revalidatePath } from 'next/cache';
+
+async function getUserTimezone(userId: string): Promise<string> {
+  const [user] = await db
+    .select({ timezone: users.timezone })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return user?.timezone || 'Europe/Rome';
+}
 
 export async function getLongTermTasks(): Promise<EnrichedLongTermTask[]> {
   const session = await auth();
@@ -15,16 +25,22 @@ export async function getLongTermTasks(): Promise<EnrichedLongTermTask[]> {
   }
 
   try {
-    const list = await db
-      .select()
-      .from(longTermTasks)
-      .where(eq(longTermTasks.userId, session.user.id))
-      .orderBy(asc(longTermTasks.sortOrder), asc(longTermTasks.createdAt));
+    const [timezone, list] = await Promise.all([
+      getUserTimezone(session.user.id),
+      db
+        .select()
+        .from(longTermTasks)
+        .where(eq(longTermTasks.userId, session.user.id))
+        .orderBy(asc(longTermTasks.sortOrder), asc(longTermTasks.createdAt)),
+    ]);
+
+    const today = getZonedNow(timezone).date;
 
     return list.map((task) => {
-      const deadlineInfo = getDeadlineInfo(task.dueDate, task.advanceNoticeDays);
+      const deadlineInfo = getDeadlineInfo(task.dueDate, task.advanceNoticeDays, today);
       return {
         ...task,
+        status: resolveEffectiveLongTermStatus(task.status, task.dueDate, task.updatedAt, timezone),
         daysRemaining: deadlineInfo.daysRemaining,
         deadlineState: deadlineInfo.state,
         deadlineLabel: deadlineInfo.label,
@@ -56,7 +72,11 @@ export async function createLongTermTask(data: {
   }
 
   try {
+    const timezone = await getUserTimezone(session.user.id);
+    const today = getZonedNow(timezone).date;
     const dueDateParsed = new Date(data.dueDate);
+    const days = diffDays(dueDateToDay(dueDateParsed), today);
+    const initialStatus: TaskStatus = days < 0 ? 'expired' : 'active';
 
     const [newTask] = await db
       .insert(longTermTasks)
@@ -66,7 +86,7 @@ export async function createLongTermTask(data: {
         dueDate: dueDateParsed,
         advanceNoticeDays: Math.max(0, Number(data.advanceNoticeDays) || 0),
         notes: data.notes?.trim() || null,
-        status: 'todo',
+        status: initialStatus,
         sortOrder: 0,
       })
       .returning();
@@ -127,7 +147,15 @@ export async function updateLongTermTask(
       updateValues.advanceNoticeDays = Math.max(0, Number(data.advanceNoticeDays) || 0);
     }
     if (data.notes !== undefined) updateValues.notes = data.notes.trim() || null;
-    if (data.status !== undefined) updateValues.status = data.status;
+
+    if (data.status !== undefined) {
+      updateValues.status = data.status;
+    } else if (data.dueDate !== undefined) {
+      const timezone = await getUserTimezone(session.user.id);
+      const today = getZonedNow(timezone).date;
+      const days = diffDays(dueDateToDay(new Date(data.dueDate)), today);
+      updateValues.status = days < 0 ? 'expired' : 'active';
+    }
 
     await db
       .update(longTermTasks)
@@ -135,7 +163,7 @@ export async function updateLongTermTask(
       .where(and(eq(longTermTasks.id, id), eq(longTermTasks.userId, session.user.id)));
 
     revalidatePath('/board');
-    return { success: true };
+    return { success: true, status: updateValues.status };
   } catch (error) {
     console.error('Error updating long-term task:', error);
     return { error: 'Impossibile aggiornare l attività' };

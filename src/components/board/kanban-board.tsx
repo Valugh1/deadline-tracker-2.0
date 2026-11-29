@@ -24,7 +24,7 @@ import {
   deleteLongTermTask,
   reorderLongTermTasks,
 } from '@/actions/longterm-tasks';
-import { getDeadlineInfo } from '@/lib/utils';
+import { getDeadlineInfo, isDailyTaskTimePassed } from '@/lib/utils';
 
 interface KanbanBoardProps {
   initialDailyTasks: DailyTask[];
@@ -158,7 +158,7 @@ export default function KanbanBoard({
     }
   };
 
-  // Quick cycle status button
+  // Quick toggle status button (active <-> expired)
   const handleCycleStatus = async (
     e: React.MouseEvent,
     id: string,
@@ -166,10 +166,7 @@ export default function KanbanBoard({
   ) => {
     e.stopPropagation();
 
-    let nextStatus: TaskStatus = 'todo';
-    if (currentStatus === 'todo') nextStatus = 'in_progress';
-    else if (currentStatus === 'in_progress') nextStatus = 'done';
-    else nextStatus = 'todo';
+    const nextStatus: TaskStatus = currentStatus === 'expired' ? 'active' : 'expired';
 
     if (currentView === 'daily') {
       setDailyList((prev) =>
@@ -255,6 +252,12 @@ export default function KanbanBoard({
     id: string,
     data: { title: string; dueTime?: string; notes?: string }
   ) => {
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const optimisticStatus: TaskStatus = isDailyTaskTimePassed(data.dueTime, nowMinutes)
+      ? 'expired'
+      : 'active';
+
     setDailyList((prev) =>
       prev.map((t) =>
         t.id === id
@@ -263,6 +266,7 @@ export default function KanbanBoard({
               title: data.title,
               dueTime: data.dueTime || null,
               notes: data.notes || null,
+              status: optimisticStatus,
             }
           : t
       )
@@ -273,9 +277,19 @@ export default function KanbanBoard({
         title: data.title,
         dueTime: data.dueTime || null,
         notes: data.notes || null,
+        status: optimisticStatus,
       }));
     }
-    await updateDailyTask(id, data);
+    const res = await updateDailyTask(id, data);
+    if (res?.status) {
+      const confirmedStatus = res.status;
+      setDailyList((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, status: confirmedStatus } : t))
+      );
+      if (selectedTask && selectedTask.id === id) {
+        setSelectedTask((prev: any) => (prev ? { ...prev, status: confirmedStatus } : prev));
+      }
+    }
   };
 
   const handleUpdateLongTerm = async (
@@ -283,6 +297,8 @@ export default function KanbanBoard({
     data: { title: string; dueDate: string; advanceNoticeDays: number; notes?: string }
   ) => {
     const deadlineInfo = getDeadlineInfo(data.dueDate, data.advanceNoticeDays);
+    const optimisticStatus: TaskStatus = deadlineInfo.daysRemaining < 0 ? 'expired' : 'active';
+
     setLongTermList((prev) =>
       prev.map((t) =>
         t.id === id
@@ -292,6 +308,7 @@ export default function KanbanBoard({
               dueDate: new Date(data.dueDate),
               advanceNoticeDays: data.advanceNoticeDays,
               notes: data.notes || null,
+              status: optimisticStatus,
               daysRemaining: deadlineInfo.daysRemaining,
               deadlineState: deadlineInfo.state,
               deadlineLabel: deadlineInfo.label,
@@ -306,12 +323,22 @@ export default function KanbanBoard({
         dueDate: new Date(data.dueDate),
         advanceNoticeDays: data.advanceNoticeDays,
         notes: data.notes || null,
+        status: optimisticStatus,
         daysRemaining: deadlineInfo.daysRemaining,
         deadlineState: deadlineInfo.state,
         deadlineLabel: deadlineInfo.label,
       }));
     }
-    await updateLongTermTask(id, data);
+    const res = await updateLongTermTask(id, data);
+    if (res?.status) {
+      const confirmedStatus = res.status;
+      setLongTermList((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, status: confirmedStatus } : t))
+      );
+      if (selectedTask && selectedTask.id === id) {
+        setSelectedTask((prev: any) => (prev ? { ...prev, status: confirmedStatus } : prev));
+      }
+    }
   };
 
   // Filter tasks into columns
@@ -335,9 +362,8 @@ export default function KanbanBoard({
     return true;
   });
 
-  const todoTasks = activeTaskList.filter((t) => t.status === 'todo');
-  const inProgressTasks = activeTaskList.filter((t) => t.status === 'in_progress');
-  const doneTasks = activeTaskList.filter((t) => t.status === 'done');
+  const activeTasks = activeTaskList.filter((t) => t.status !== 'expired');
+  const expiredTasks = activeTaskList.filter((t) => t.status === 'expired');
 
   const auraClass = currentView === 'daily' ? 'kairon-aura-daily' : 'kairon-aura-longterm';
 
@@ -394,31 +420,22 @@ export default function KanbanBoard({
           </div>
         </section>
 
-        {/* KANBAN BOARD (3 COLUMNS) */}
+        {/* KANBAN BOARD (2 COLUMNS: ATTIVE / SCADUTE) */}
         <DragDropContext onDragEnd={handleDragEnd}>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
             <KanbanColumn
-              id="todo"
-              title="To Do"
-              tasks={todoTasks}
+              id="active"
+              title="Attive"
+              tasks={activeTasks}
               viewType={currentView}
               onCardClick={(task) => setSelectedTask(task)}
               onCycleStatus={handleCycleStatus}
             />
 
             <KanbanColumn
-              id="in_progress"
-              title="In Progress"
-              tasks={inProgressTasks}
-              viewType={currentView}
-              onCardClick={(task) => setSelectedTask(task)}
-              onCycleStatus={handleCycleStatus}
-            />
-
-            <KanbanColumn
-              id="done"
-              title="Done"
-              tasks={doneTasks}
+              id="expired"
+              title="Scadute"
+              tasks={expiredTasks}
               viewType={currentView}
               onCardClick={(task) => setSelectedTask(task)}
               onCycleStatus={handleCycleStatus}

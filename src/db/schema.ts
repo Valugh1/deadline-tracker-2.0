@@ -73,8 +73,8 @@ export const dailyTasks = pgTable('daily_task', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
-  status: text('status', { enum: ['todo', 'in_progress', 'done'] })
-    .default('todo')
+  status: text('status', { enum: ['active', 'expired'] })
+    .default('active')
     .notNull(),
   dueTime: text('due_time'), // "HH:mm" format (e.g. "14:30")
   notes: text('notes'),
@@ -91,8 +91,8 @@ export const longTermTasks = pgTable('long_term_task', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
-  status: text('status', { enum: ['todo', 'in_progress', 'done'] })
-    .default('todo')
+  status: text('status', { enum: ['active', 'expired'] })
+    .default('active')
     .notNull(),
   dueDate: timestamp('due_date', { mode: 'date' }).notNull(),
   advanceNoticeDays: integer('advance_notice_days').default(0).notNull(),

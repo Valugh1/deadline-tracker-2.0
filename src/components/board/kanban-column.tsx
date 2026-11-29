@@ -24,29 +24,21 @@ export default function KanbanColumn({
 }: KanbanColumnProps) {
   const getHeaderConfig = (status: TaskStatus) => {
     switch (status) {
-      case 'todo':
-        return {
-          dot: 'bg-slate-400 ring-4 ring-slate-400/15',
-          titleColor: '',
-          badge: 'glass-surface',
-          barBg: 'bg-slate-500/20',
-          barFill: 'bg-slate-400 w-1/3',
-        };
-      case 'in_progress':
-        return {
-          dot: 'bg-sky-400 ring-4 ring-sky-400/20',
-          titleColor: 'text-sky-400',
-          badge: 'bg-sky-500/15 text-sky-400 border border-sky-500/30',
-          barBg: 'bg-sky-500/15',
-          barFill: 'bg-gradient-to-r from-sky-400 to-indigo-500 w-2/3',
-        };
-      case 'done':
+      case 'active':
         return {
           dot: 'bg-emerald-400 ring-4 ring-emerald-400/20',
           titleColor: 'text-emerald-400',
           badge: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
           barBg: 'bg-emerald-500/15',
           barFill: 'bg-gradient-to-r from-emerald-400 to-teal-500 w-full',
+        };
+      case 'expired':
+        return {
+          dot: 'bg-rose-400 ring-4 ring-rose-400/20',
+          titleColor: 'text-rose-400',
+          badge: 'bg-rose-500/15 text-rose-400 border border-rose-500/30',
+          barBg: 'bg-rose-500/15',
+          barFill: 'bg-gradient-to-r from-rose-500 to-red-500 w-full',
         };
     }
   };
@@ -102,7 +94,7 @@ export default function KanbanColumn({
                 className="h-32 flex items-center justify-center border-2 border-dashed rounded-2xl text-xs"
                 style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
               >
-                Nessuna attività
+                {id === 'active' ? 'Nessuna attività attiva' : 'Nessuna attività scaduta'}
               </div>
             )}
           </div>

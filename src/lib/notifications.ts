@@ -96,11 +96,11 @@ async function runDailyResetForUser(user: UserRow, today: string): Promise<boole
     db
       .update(dailyTasks)
       .set({ missedOn: yesterday })
-      .where(and(eq(dailyTasks.userId, user.id), ne(dailyTasks.status, 'done'))),
+      .where(and(eq(dailyTasks.userId, user.id), eq(dailyTasks.status, 'expired'))),
     db
       .update(dailyTasks)
-      .set({ status: 'todo', updatedAt: now })
-      .where(and(eq(dailyTasks.userId, user.id), ne(dailyTasks.status, 'todo'))),
+      .set({ status: 'active', updatedAt: now })
+      .where(and(eq(dailyTasks.userId, user.id), ne(dailyTasks.status, 'active'))),
     db.update(users).set({ lastDailyResetOn: today }).where(eq(users.id, user.id)),
   ]);
 
@@ -139,12 +139,11 @@ function buildDeadlineNotifications(
   const out: PendingNotification[] = [];
 
   for (const task of tasks) {
-    if (task.status === 'done') continue;
     const dueDay = dueDateToDay(task.dueDate);
     const days = diffDays(dueDay, today);
 
-    // 1. Pre-notice: entered the advance notice window (due day included)
-    if (user.notifyExpiring && days >= 0 && days <= task.advanceNoticeDays) {
+    // 1. Pre-notice: entered the advance notice window (due day included), only if still active
+    if (user.notifyExpiring && task.status !== 'expired' && days >= 0 && days <= task.advanceNoticeDays) {
       const when = days === 0 ? 'scade oggi' : days === 1 ? 'scade domani' : `scade tra ${days} giorni`;
       out.push({
         key: `lt-warning:${task.id}:${dueDay}`,
@@ -187,7 +186,6 @@ function buildDailyOverdueNotifications(
   const out: PendingNotification[] = [];
 
   for (const task of tasks) {
-    if (task.status === 'done') continue;
     const dueMinutes = parseTimeToMinutes(task.dueTime);
     if (dueMinutes === null || minutes < dueMinutes) continue;
 
@@ -219,11 +217,11 @@ function buildMorningDigest(
 
   const missedDaily = daily.filter((t) => t.missedOn === yesterday).map((t) => t.title);
 
-  const pendingLongTerm = longTerm.filter((t) => t.status !== 'done');
-  const expiredYesterday = pendingLongTerm
+  const expiredYesterday = longTerm
     .filter((t) => dueDateToDay(t.dueDate) === yesterday)
     .map((t) => t.title);
-  const expiring = pendingLongTerm
+  const expiring = longTerm
+    .filter((t) => t.status !== 'expired')
     .map((t) => ({ t, days: diffDays(dueDateToDay(t.dueDate), today) }))
     .filter(({ t, days }) => days >= 0 && days <= t.advanceNoticeDays)
     .sort((a, b) => a.days - b.days)

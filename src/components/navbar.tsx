@@ -59,12 +59,9 @@ export default function Navbar({ user, userProfile }: NavbarProps) {
       <nav className="sticky top-0 z-40 glass-nav">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Logo without symbol beside it, as requested */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center">
             <span className="text-xl font-extrabold tracking-tight select-none" style={{ color: 'var(--text-primary)' }}>
               Kairon
-            </span>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 select-none">
-              2.0
             </span>
           </div>
 

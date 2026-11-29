@@ -88,13 +88,10 @@ export default function RegisterForm() {
 
       {/* Branding */}
       <div className="text-center mb-8">
-        <div className="inline-flex items-center gap-2 mb-2">
+        <div className="inline-flex items-center justify-center mb-2">
           <h1 className="text-3xl font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
             Kairon
           </h1>
-          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-            2.0
-          </span>
         </div>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
           Crea il tuo account e inizia a tracciare le tue attività

@@ -1,6 +1,6 @@
 import { DailyTask, LongTermTask, User } from '@/db/schema';
 
-export type TaskStatus = 'todo' | 'in_progress' | 'done';
+export type TaskStatus = 'active' | 'expired';
 
 export type ViewType = 'daily' | 'longterm';
 

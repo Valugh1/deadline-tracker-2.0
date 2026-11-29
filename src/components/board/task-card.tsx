@@ -25,23 +25,19 @@ export default function TaskCard({
 
   const getStatusLabel = (status: TaskStatus) => {
     switch (status) {
-      case 'todo':
-        return 'To Do →';
-      case 'in_progress':
-        return 'In Corso →';
-      case 'done':
-        return 'Done ✓';
+      case 'active':
+        return 'Attiva ⇄';
+      case 'expired':
+        return 'Scaduta ⇄';
     }
   };
 
   const getStatusBadgeStyle = (status: TaskStatus) => {
     switch (status) {
-      case 'todo':
-        return 'bg-slate-500/15 border-slate-500/30 hover:bg-slate-500/30';
-      case 'in_progress':
-        return 'bg-sky-500/15 border-sky-500/30 text-sky-400 hover:bg-sky-500/30';
-      case 'done':
+      case 'active':
         return 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/30';
+      case 'expired':
+        return 'bg-rose-500/15 border-rose-500/30 text-rose-400 hover:bg-rose-500/30';
     }
   };
 
@@ -49,7 +45,7 @@ export default function TaskCard({
   let deadlineColorClass = 'text-emerald-400';
   if (ltTask) {
     daysRemaining = calculateDaysRemaining(ltTask.dueDate);
-    if (daysRemaining <= 0) {
+    if (daysRemaining < 0) {
       deadlineColorClass = 'text-rose-400';
     } else if (daysRemaining <= ltTask.advanceNoticeDays) {
       deadlineColorClass = 'text-amber-400';
@@ -65,6 +61,8 @@ export default function TaskCard({
           {...provided.dragHandleProps}
           onClick={onClick}
           className={`task-card-surface rounded-2xl p-4 cursor-pointer select-none group ${
+            task.status === 'expired' ? 'border-rose-500/30' : ''
+          } ${
             snapshot.isDragging
               ? 'shadow-2xl scale-[1.02] ring-2 ring-indigo-500/60 z-50'
               : 'hover:-translate-y-0.5'
@@ -81,6 +79,13 @@ export default function TaskCard({
             >
               {dailyTask ? '☀️ Giornaliera' : '📅 Scadenza'}
             </span>
+
+            {dailyTask && task.status === 'expired' && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md border bg-rose-500/15 border-rose-500/30 text-rose-400">
+                <span>🔴</span>
+                <span>Scaduta</span>
+              </span>
+            )}
 
             {ltTask && (
               <span
@@ -103,9 +108,7 @@ export default function TaskCard({
           {/* Title */}
           <div className="my-2">
             <h4
-              className={`font-bold text-sm leading-snug ${
-                task.status === 'done' ? 'line-through opacity-60' : ''
-              }`}
+              className="font-bold text-sm leading-snug"
               style={{ color: 'var(--text-primary)' }}
             >
               {task.title}
@@ -122,7 +125,7 @@ export default function TaskCard({
             </p>
           )}
 
-          {/* Footer: Time / Date + Quick Status Cycle Button */}
+          {/* Footer: Time / Date + Quick Status Toggle Button */}
           <div
             className="pt-2.5 mt-2 border-t flex items-center justify-between gap-2"
             style={{ borderColor: 'var(--border-subtle)' }}
@@ -156,7 +159,7 @@ export default function TaskCard({
             <button
               type="button"
               onClick={(e) => onCycleStatus(e, task.id, task.status)}
-              title="Clicca per avanzare lo stato"
+              title={task.status === 'active' ? 'Segna come scaduta' : 'Ripristina come attiva'}
               className={`text-xs px-2.5 py-1 rounded-lg border transition-all hover:scale-105 active:scale-95 shrink-0 font-semibold cursor-pointer ${getStatusBadgeStyle(
                 task.status
               )}`}
